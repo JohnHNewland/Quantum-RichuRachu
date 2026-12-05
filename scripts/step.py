@@ -64,7 +64,7 @@ class Game(BoardGame):
         return self.board[HOME_CELLS[color][0]][color]
 
     def has_die_available(self, color):
-        return self.home_mass(color) >= UNIT_PROBABILITY - PROBABILITY_TOLERANCE
+        return self.home_mass(color) > PROBABILITY_TOLERANCE
 
     def field(self, color):
         """Return this player's probability field in route order."""
@@ -98,7 +98,7 @@ class Game(BoardGame):
         return dice
 
     def add_die(self, color, cell=None):
-        """Move one piece from home to a route cell, defaulting to the start."""
+        """Move up to one piece of mass from home to a route cell."""
         if color not in ROUTES:
             raise ValueError(f"Unknown player: {color}")
         if cell is None:
@@ -106,11 +106,12 @@ class Game(BoardGame):
         if cell not in ROUTES[color].values():
             raise ValueError(f"{cell} is not on {color}'s route")
         if not self.has_die_available(color):
-            raise ValueError(f"{color} has no full piece at home")
-        self.board[HOME_CELLS[color][0]][color] = max(
-            0.0, self.home_mass(color) - UNIT_PROBABILITY
-        )
-        self._arrive(color, cell, UNIT_PROBABILITY)
+            raise ValueError(f"{color} has no mass at home")
+
+        home = self.board[HOME_CELLS[color][0]]
+        released_mass = min(UNIT_PROBABILITY, home[color])
+        home[color] -= released_mass
+        self._arrive(color, cell, released_mass)
 
     def release_die_from_home(self, color, cell):
         if color not in ROUTES:
