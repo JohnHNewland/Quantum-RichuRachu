@@ -254,15 +254,7 @@ def draw_game(screen, game):
                 mass_start = mass_end
 
             if layers > 1:
-                draw_sector(
-                    board,
-                    LAYER_BORDER_COLOR,
-                    layer_center,
-                    pie_radius,
-                    math.tau * start_turn,
-                    math.tau * (start_turn + layer_mass),
-                    width=1,
-                )
+                pygame.draw.circle(board, LAYER_BORDER_COLOR, layer_center, pie_radius, 1)
 
         highlight = None
         if coordinate in locked_cells:

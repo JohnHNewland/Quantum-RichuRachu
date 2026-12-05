@@ -61,12 +61,12 @@ def cell_radius(spacing):
     return max(MIN_CELL_RADIUS, round(spacing * (0.5 - CELL_EDGE_CLEARANCE_RATIO)))
 
 
-def draw_sector(screen, color, center, radius, start_angle, end_angle, width=0):
+def draw_sector(screen, color, center, radius, start_angle, end_angle):
     sweep = end_angle - start_angle
     if sweep <= 0:
         return
     if sweep >= 2 * math.pi - 1e-6:
-        pygame.draw.circle(screen, color, center, radius, width)
+        pygame.draw.circle(screen, color, center, radius)
         return
 
     steps = max(2, math.ceil(32 * sweep / (2 * math.pi)))
@@ -76,7 +76,7 @@ def draw_sector(screen, color, center, radius, start_angle, end_angle, width=0):
         x = round(center[0] + radius * math.cos(angle))
         y = round(center[1] + radius * math.sin(angle))
         points.append((x, y))
-    pygame.draw.polygon(screen, color, points, width)
+    pygame.draw.polygon(screen, color, points)
 
 
 def grid_to_screen(size, coordinate):
