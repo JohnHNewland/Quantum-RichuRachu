@@ -88,10 +88,13 @@ def draw_board(screen):
     radius = cell_radius(spacing)
     screen.fill(BACKGROUND_COLOR)
     for color_name, coordinates in BOARD_CELLS.items():
+        field_color = CELL_COLORS[color_name]
+        if color_name != "track":
+            field_color = tuple(channel // 2 for channel in field_color)
         for x, y in coordinates:
             pixel_x = round(first_x + x * spacing)
             pixel_y = round(first_y + y * spacing)
-            pygame.draw.circle(screen, CELL_COLORS[color_name], (pixel_x, pixel_y), radius)
+            pygame.draw.circle(screen, field_color, (pixel_x, pixel_y), radius)
 
 def run(fullscreen=True):
     if __package__:

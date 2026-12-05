@@ -12,7 +12,7 @@ else:
 
 DIE_FACE_COUNT = 6
 MAX_DICE = 4
-STARTING_DICE_COUNT = 1
+STARTING_DICE_COUNT = MAX_DICE
 STARTING_TRACK_DICE = 1
 UNIT_PROBABILITY = 1.0
 PROBABILITY_TOLERANCE = 1e-12
@@ -53,21 +53,25 @@ class Game(BoardGame):
             raise ValueError(
                 f"STARTING_DICE_COUNT must be between {STARTING_TRACK_DICE} and {MAX_DICE}"
             )
-        starting_home_dice = STARTING_DICE_COUNT - STARTING_TRACK_DICE
-        self.home_dice = {
-            color: HOME_CELLS[color][len(HOME_CELLS[color]) - starting_home_dice:]
-            for color in PLAYER_ORDER
-        }
         self.locked_steps = {color: set() for color in PLAYER_ORDER}
         for color in PLAYER_ORDER:
-            self.board[ROUTES[color][0]][color] = STARTING_TRACK_DICE * UNIT_PROBABILITY
+            self.board[HOME_CELLS[color][0]][color] = float(
+                STARTING_DICE_COUNT - STARTING_TRACK_DICE
+            )
+            self.board[ROUTES[color][0]][color] = float(STARTING_TRACK_DICE)
+
+    def home_mass(self, color):
+        return self.board[HOME_CELLS[color][0]][color]
+
+    def has_die_available(self, color):
+        return self.home_mass(color) >= UNIT_PROBABILITY - PROBABILITY_TOLERANCE
 
     def field(self, color):
         """Return this player's probability field in route order."""
         return [self.board[cell][color] for cell in ROUTES[color].values()]
 
     def _final_step_start(self, color):
-        dice_count = round(sum(self.field(color))) + len(self.home_dice[color])
+        dice_count = round(sum(self.field(color)) + self.home_mass(color))
         return max(0, len(ROUTES[color]) - dice_count)
 
     def _unlocked_field(self, color):
@@ -87,31 +91,38 @@ class Game(BoardGame):
 
     @property
     def dice(self):
-        localized_dice = {}
+        dice = {}
         for color in PLAYER_ORDER:
-            field = self.field(color)
-            dice_count = round(sum(field))
-            route_dice = self.localize(color, dice_count) if dice_count else []
-            home_dice = [[0.0] * len(field) + [UNIT_PROBABILITY] for _ in self.home_dice[color]]
-            localized_dice[color] = route_dice + home_dice
-        return localized_dice
+            count = round(sum(self.field(color)) + self.home_mass(color))
+            dice[color] = self.localize(color, count) if count else []
+        return dice
 
-    def release_die_from_home(self, color, cell):
-        """Move one die from its home cell to the start of its route."""
+    def add_die(self, color, cell=None):
+        """Move one piece from home to a route cell, defaulting to the start."""
         if color not in ROUTES:
             raise ValueError(f"Unknown player: {color}")
-        if cell not in self.home_dice[color]:
-            return False
+        if cell is None:
+            cell = ROUTES[color][0]
+        if cell not in ROUTES[color].values():
+            raise ValueError(f"{cell} is not on {color}'s route")
+        if not self.has_die_available(color):
+            raise ValueError(f"{color} has no full piece at home")
+        self.board[HOME_CELLS[color][0]][color] = max(
+            0.0, self.home_mass(color) - UNIT_PROBABILITY
+        )
+        self._arrive(color, cell, UNIT_PROBABILITY)
+
+    def release_die_from_home(self, color, cell):
+        if color not in ROUTES:
+            raise ValueError(f"Unknown player: {color}")
         spawn_cell = ROUTES[color][0]
-        if any(
-            self.board[spawn_cell][player] > PROBABILITY_TOLERANCE
-            for player in PLAYER_ORDER
+        if (
+            cell not in HOME_CELLS[color]
+            or not self.has_die_available(color)
+            or self.board[spawn_cell][color] > PROBABILITY_TOLERANCE
         ):
             return False
-        for player in PLAYER_ORDER:
-            self.board[spawn_cell][player] = 0.0
-        self.home_dice[color].remove(cell)
-        self.board[spawn_cell][color] = UNIT_PROBABILITY
+        self.add_die(color)
         return True
 
     def step_from(self, color, cell):
@@ -131,20 +142,30 @@ class Game(BoardGame):
         share = movable_probability / DIE_FACE_COUNT
         self.board[cell][color] = locked_probability
         finish_step = len(route) - 1
+        arrivals = {}
         for roll in range(1, DIE_FACE_COUNT + 1):
-            destination_step = step + roll
-            if destination_step > finish_step:
-                destination_step = finish_step - (destination_step - finish_step)
-            destination = route[destination_step]
-            self.board[destination][color] += share
+            destination = route[min(step + roll, finish_step)]
+            arrivals[destination] = arrivals.get(destination, 0.0) + share
+        for destination, arriving_mass in arrivals.items():
+            self._arrive(color, destination, arriving_mass)
         return True
+
+    def _arrive(self, color, cell, arriving_mass):
+        masses = self.board[cell]
+        for opponent, mass in masses.items():
+            if opponent == color or mass <= 0:
+                continue
+            captured_mass = min(mass, mass * arriving_mass)
+            masses[opponent] -= captured_mass
+            self.board[HOME_CELLS[opponent][0]][opponent] += captured_mass
+        masses[color] += arriving_mass
 
     def _sample_measurement(self, color, sampler):
         if color not in ROUTES:
             raise ValueError(f"Unknown player: {color}")
 
         locked_steps = sorted(self.locked_steps[color])
-        field = self._unlocked_field(color)
+        field = self._unlocked_field(color) + [self.home_mass(color)]
         total = sum(field)
         if any(probability < 0 for probability in field):
             raise ValueError("Probabilities cannot be negative")
@@ -168,7 +189,7 @@ class Game(BoardGame):
         occupied_steps = set(locked_steps)
 
         for step in measured_steps[len(locked_steps):]:
-            if step < first_final_step:
+            if step < first_final_step or step == route_length:
                 resolved_steps.append(step)
                 continue
 
@@ -209,10 +230,11 @@ class Game(BoardGame):
     def _apply_measurement(self, color, measured_steps):
         route = ROUTES[color]
         resolved_steps = self._resolve_final_positions(color, measured_steps)
-        for cell in route.values():
+        cells = list(route.values()) + [HOME_CELLS[color][0]]
+        for cell in cells:
             self.board[cell][color] = 0.0
         for step in resolved_steps:
-            self.board[route[step]][color] += UNIT_PROBABILITY
+            self.board[cells[step]][color] += UNIT_PROBABILITY
         self._lock_measured_finish_steps(color, resolved_steps)
         return resolved_steps
 
@@ -242,11 +264,12 @@ class Game(BoardGame):
 
         dice = []
         for step in locked_steps:
-            die = [0.0] * len(ROUTES[color])
+            die = [0.0] * (len(ROUTES[color]) + 1)
             die[step] = UNIT_PROBABILITY
             dice.append(die)
         if unlocked_count:
-            dice.extend(split_field(self._unlocked_field(color), unlocked_count))
+            field = self._unlocked_field(color) + [self.home_mass(color)]
+            dice.extend(split_field(field, unlocked_count))
         return dice
 
     def probabilities_at(self, cell):

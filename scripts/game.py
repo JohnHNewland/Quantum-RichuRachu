@@ -17,9 +17,10 @@ if __package__:
     from .player import ROUTES
     from .step import (
         DIE_FACE_COUNT,
+        HOME_CELLS,
+        UNIT_PROBABILITY,
         PLAYER_ORDER,
         PROBABILITY_TOLERANCE,
-        UNIT_PROBABILITY,
         Game as ProbabilityGame,
     )
 else:
@@ -37,9 +38,10 @@ else:
     from player import ROUTES
     from step import (
         DIE_FACE_COUNT,
+        HOME_CELLS,
+        UNIT_PROBABILITY,
         PLAYER_ORDER,
         PROBABILITY_TOLERANCE,
-        UNIT_PROBABILITY,
         Game as ProbabilityGame,
     )
 
@@ -64,9 +66,6 @@ MEASURE_BUTTON_TOP = (
 RELEASE_DIE_BUTTON_TOP = MEASURE_BUTTON_TOP + MEASURE_BUTTON_HEIGHT + 12
 PROBABILITY_DECIMAL_PLACES = 2
 MIN_DIE_MARKER_RADIUS = 6
-BASE_PROBABILITY_FONT_SIZE = 11
-PROBABILITY_FONT_SCALE = 0.22
-PROBABILITY_CELL_WIDTH_RATIO = 0.9
 MIN_TITLE_FONT_SIZE = 30
 MAX_TITLE_FONT_SIZE = 52
 TITLE_FONT_HEIGHT_DIVISOR = 18
@@ -117,7 +116,7 @@ class Game(ProbabilityGame):
     @property
     def winner(self):
         for color in PLAYER_ORDER:
-            if self.home_dice[color]:
+            if self.home_mass(color) > PROBABILITY_TOLERANCE:
                 continue
             first_final_step = self._final_step_start(color)
             route = ROUTES[color]
@@ -135,9 +134,9 @@ class Game(ProbabilityGame):
     def can_release_home_die(self):
         color = self.current_player
         spawn_cell = ROUTES[color][0]
-        return bool(self.home_dice[color]) and all(
-            self.board[spawn_cell][player] <= PROBABILITY_TOLERANCE
-            for player in PLAYER_ORDER
+        return (
+            self.board[spawn_cell][color] <= PROBABILITY_TOLERANCE
+            and self.has_die_available(color)
         )
 
     def release_home_die_for_current_player(self):
@@ -145,7 +144,7 @@ class Game(ProbabilityGame):
             return False
 
         color = self.current_player
-        home_cell = self.home_dice[color][0]
+        home_cell = HOME_CELLS[color][0]
         if not self.release_die_from_home(color, home_cell):
             return False
         self.last_action = (color, "home", UNIT_PROBABILITY)
@@ -163,7 +162,7 @@ class Game(ProbabilityGame):
             return False
 
         color = self.current_player
-        if cell in self.home_dice[color]:
+        if cell in HOME_CELLS[color]:
             if not self.release_die_from_home(color, cell):
                 return False
             self.last_action = (color, "home", UNIT_PROBABILITY)
@@ -277,42 +276,19 @@ def format_probability(probability):
     return f"{probability:.{PROBABILITY_DECIMAL_PLACES}%}"
 
 
-def probability_label_font(text, spacing, font_cache):
-    available_width = max(1, round(spacing * PROBABILITY_CELL_WIDTH_RATIO))
-    font_size = max(BASE_PROBABILITY_FONT_SIZE, round(spacing * PROBABILITY_FONT_SCALE))
-    while font_size > 1:
-        font = font_cache.get(font_size)
-        if font is None:
-            font = pygame.font.SysFont(UI_FONT_NAME, font_size)
-            font_cache[font_size] = font
-        if font.size(text)[0] <= available_width:
-            return font
-        font_size -= 1
-    font = font_cache.get(font_size)
-    if font is None:
-        font = pygame.font.SysFont(UI_FONT_NAME, font_size)
-        font_cache[font_size] = font
-    return font
-
-
-MEASURED_MESSAGE = (
-    f"Measured every die; each is now localized at {format_probability(UNIT_PROBABILITY)}."
-)
+MEASURED_MESSAGE = "Measured all pieces. Colors can share a cell."
 
 
 def draw_game(screen, game, message=""):
     draw_board(screen)
     width, height = screen.get_size()
     spacing, _, _ = grid_metrics(screen.get_size())
-    probability_fonts = {}
     radius = cell_radius(spacing)
 
-    for color, home_cells in game.home_dice.items():
-        for coordinate in home_cells:
-            center = grid_to_screen(screen.get_size(), coordinate)
-            pygame.draw.circle(screen, WHITE, center, max(1, round(radius * 0.55)))
-
+    home_cells = {cell for cells in HOME_CELLS.values() for cell in cells}
     for coordinate, player_probabilities in game.board.items():
+        if coordinate in home_cells:
+            continue
         visible_values = [
             (color, probability)
             for color, probability in player_probabilities.items()
@@ -322,20 +298,30 @@ def draw_game(screen, game, message=""):
             continue
 
         total_probability = sum(probability for _, probability in visible_values)
-        scale = 1 / total_probability if total_probability > 1 else 1
         center = grid_to_screen(screen.get_size(), coordinate)
-        angle = -math.pi / 2
-        for color, probability in visible_values:
-            next_angle = angle + 2 * math.pi * probability * scale
-            draw_sector(
-                screen,
-                CELL_COLORS[color],
-                center,
-                max(1, radius - 1),
-                angle,
-                next_angle,
-            )
-            angle = next_angle
+        pie_radius = max(1, radius - 1)
+        layers = math.ceil(total_probability - PROBABILITY_TOLERANCE)
+        offset = min(pie_radius / 4, spacing / (4 * max(1, layers - 1)))
+
+        # Draw from bottom to top so each circle overlaps the one below it.
+        for layer in range(layers):
+            shift = round(layer * offset)
+            layer_center = center[0], center[1] - shift
+            mass_start = 0.0
+            for color, probability in visible_values:
+                mass_end = mass_start + probability
+                sector_start = max(mass_start, layer) - layer
+                sector_end = min(mass_end, layer + 1) - layer
+                if sector_end > sector_start:
+                    draw_sector(
+                        screen,
+                        CELL_COLORS[color],
+                        layer_center,
+                        pie_radius,
+                        math.tau * (sector_start - 0.25),
+                        math.tau * (sector_end - 0.25),
+                    )
+                mass_start = mass_end
 
         pygame.draw.circle(screen, (20, 20, 20), center, radius, 1)
         active_probability = player_probabilities[game.current_player]
@@ -347,20 +333,6 @@ def draw_game(screen, game, message=""):
                 radius + ACTIVE_MARKER_OUTLINE_PADDING,
                 ACTIVE_MARKER_OUTLINE_WIDTH,
             )
-
-        label_color = (
-            game.current_player
-            if active_probability > PROBABILITY_TOLERANCE
-            else visible_values[0][0]
-            if len(visible_values) == 1
-            else None
-        )
-        if label_color is not None:
-            probability = player_probabilities[label_color]
-            label_text = format_probability(probability)
-            probability_font = probability_label_font(label_text, spacing, probability_fonts)
-            label = probability_font.render(label_text, True, WHITE)
-            screen.blit(label, label.get_rect(center=center))
 
     for color in PLAYER_ORDER:
         for step in game.locked_steps[color]:
@@ -391,7 +363,7 @@ def draw_game(screen, game, message=""):
             (panel_x + PLAYER_ICON_CENTER_OFFSET, y + PLAYER_ICON_CENTER_OFFSET),
             PLAYER_ICON_RADIUS,
         )
-        dice_count = len(game.dice[color])
+        dice_count = round(sum(game.field(color)) + game.home_mass(color))
         player_text = f"{color.title()}  ({dice_count} {'die' if dice_count == 1 else 'dice'})"
         screen.blit(small_font.render(player_text, True, PLAYER_TEXT_COLOR), (panel_x + PLAYER_TEXT_OFFSET, y))
 
@@ -414,8 +386,8 @@ def draw_game(screen, game, message=""):
         release_die_button,
         border_radius=MEASURE_BUTTON_CORNER_RADIUS,
     )
-    release_die_label_font = button_label_font("Release die (A)", small_font_size, release_die_button)
-    release_die_label = release_die_label_font.render("Release die (A)", True, TITLE_COLOR)
+    release_die_label_font = button_label_font("Iziet no mājas (A)", small_font_size, release_die_button)
+    release_die_label = release_die_label_font.render("Iziet no mājas (A)", True, TITLE_COLOR)
     screen.blit(release_die_label, release_die_label.get_rect(center=release_die_button.center))
 
     instruction = "Click an outlined cell to move, or release a die from home when spawn is free."
@@ -423,7 +395,9 @@ def draw_game(screen, game, message=""):
         small_font.render(instruction, True, PANEL_TEXT_COLOR),
         (TEXT_LEFT, height - FOOTER_INSTRUCTION_OFFSET),
     )
-    rule = f"A move spreads probability across 1–{DIE_FACE_COUNT} steps."
+    rule = (
+        f"Clear your starting cell before leaving home. Each move spreads mass across 1–{DIE_FACE_COUNT} steps."
+    )
     screen.blit(
         small_font.render(rule, True, RULE_TEXT_COLOR),
         (TEXT_LEFT, height - FOOTER_RULE_OFFSET),
@@ -434,20 +408,16 @@ def draw_game(screen, game, message=""):
         screen.blit(message_surface, (TEXT_LEFT, height - STATUS_MESSAGE_OFFSET))
 
     hover_cell = board_cell_at(pygame.mouse.get_pos(), screen.get_size())
-    if hover_cell in game.steps[active_color]:
-        step = game.steps[active_color][hover_cell]
-        if step in game.locked_steps[active_color]:
-            screen.blit(small_font.render("Finished die", True, FINISHED_DIE_COLOR), (TEXT_LEFT, HOVER_TEXT_TOP))
-            return
-        die_probabilities = [die[step] for die in game.dice[active_color]]
-        if any(probability > PROBABILITY_TOLERANCE for probability in die_probabilities):
-            hover_values = ", ".join(
-                f"Die {die_index + 1} {format_probability(probability)}"
-                for die_index, probability in enumerate(die_probabilities)
-                if probability > PROBABILITY_TOLERANCE
-            )
-            hover_text = f"Step {step}: {hover_values}"
-            screen.blit(small_font.render(hover_text, True, WHITE), (TEXT_LEFT, HOVER_TEXT_TOP))
+    if hover_cell in game.board:
+        masses = game.board[hover_cell]
+        hover_values = ", ".join(
+            f"{color.title()} {format_probability(mass)}"
+            for color, mass in masses.items()
+            if mass > PROBABILITY_TOLERANCE
+        )
+        if hover_values:
+            screen.blit(small_font.render(hover_values, True, WHITE), (TEXT_LEFT, HOVER_TEXT_TOP))
+
 
 
 def run_game(fullscreen=True):
@@ -459,7 +429,7 @@ def run_game(fullscreen=True):
     pygame.display.set_caption("Quantum Richu-Rachu")
 
     game = Game()
-    message = "Choose one of the active player's outlined cells."
+    message = "Click the outlined starting piece to move."
     clock = pygame.time.Clock()
     running = True
     screen_changed = True
@@ -475,7 +445,7 @@ def run_game(fullscreen=True):
                     buttons = winner_button_rects(screen.get_size())
                     if buttons["replay"].collidepoint(event.pos):
                         game = Game()
-                        message = "Choose one of the active player's outlined cells."
+                        message = "Click the outlined starting piece to move."
                     elif buttons["quit"].collidepoint(event.pos):
                         running = False
                 screen_changed = True
@@ -493,10 +463,10 @@ def run_game(fullscreen=True):
                 active_color = game.current_player
                 if game.release_home_die_for_current_player():
                     message = f"{active_color.title()} released a die from home; turn passed."
-                elif not game.home_dice[active_color]:
-                    message = f"{active_color.title()} has no dice left in the house."
+                elif not game.has_die_available(active_color):
+                    message = f"{active_color.title()} has no full piece at home."
                 else:
-                    message = f"{active_color.title()}'s spawn point is occupied; the home die cannot be released."
+                    message = f"{active_color.title()}'s own mass is blocking the starting cell."
                 screen_changed = True
             elif event.type == pygame.MOUSEMOTION:
                 screen_changed = True
@@ -508,10 +478,10 @@ def run_game(fullscreen=True):
                 elif release_die_button_rect(screen.get_size()).collidepoint(event.pos):
                     if game.release_home_die_for_current_player():
                         message = f"{active_color.title()} released a die from home; turn passed."
-                    elif not game.home_dice[active_color]:
-                        message = f"{active_color.title()} has no dice left in the house."
+                    elif not game.has_die_available(active_color):
+                        message = f"{active_color.title()} has no full piece at home."
                     else:
-                        message = f"{active_color.title()}'s spawn point is occupied; the home die cannot be released."
+                        message = f"{active_color.title()}'s own mass is blocking the starting cell."
                 else:
                     cell = board_cell_at(event.pos, screen.get_size())
                     if cell is not None and game.step_current_player(cell):
@@ -527,8 +497,11 @@ def run_game(fullscreen=True):
                         step = game.steps[active_color].get(cell)
                         if step in game.locked_steps[active_color]:
                             message = f"{active_color.title()}'s die is finished and cannot move."
-                        elif cell in game.home_dice[active_color]:
-                            message = f"{active_color.title()}'s spawn point is occupied; the home die cannot be released."
+                        elif cell in HOME_CELLS[active_color]:
+                            if game.has_die_available(active_color):
+                                message = f"{active_color.title()}'s own mass is blocking the starting cell."
+                            else:
+                                message = f"{active_color.title()} has no full piece at home."
                         else:
                             message = f"No {active_color.title()} probability at that cell."
                 screen_changed = True
