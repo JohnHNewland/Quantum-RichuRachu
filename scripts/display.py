@@ -9,6 +9,14 @@ except ImportError:
     from board import BOARD_CELLS, CELL_COLORS, GRID_SIZE
 
 
+DEFAULT_WINDOW_SIZE = (960, 640)
+TARGET_FRAME_RATE = 60
+BOARD_MARGIN_RATIO = 0.09
+CELL_EDGE_CLEARANCE_RATIO = 0.07
+MIN_CELL_RADIUS = 2
+BACKGROUND_COLOR = (0, 0, 0)
+
+
 # Global cell indexes use alphabetical labels in row-major order (top to bottom, left to right).
 def _index_to_letters(index):
     label = ""
@@ -36,33 +44,39 @@ BOARD_CELL_HASHES = {
 }
 
 
+def grid_metrics(size):
+    width, height = size
+    board_span_ratio = 1 - 2 * BOARD_MARGIN_RATIO
+    spacing = min(width, height) * board_span_ratio / (GRID_SIZE - 1)
+    first_x = width // 2 - spacing * (GRID_SIZE - 1) / 2
+    first_y = height // 2 - spacing * (GRID_SIZE - 1) / 2
+    return spacing, first_x, first_y
+
+
+def cell_radius(spacing):
+    return max(MIN_CELL_RADIUS, round(spacing * (0.5 - CELL_EDGE_CLEARANCE_RATIO)))
+
+
+def grid_to_screen(size, coordinate):
+    spacing, first_x, first_y = grid_metrics(size)
+    x, y = coordinate
+    return round(first_x + x * spacing), round(first_y + y * spacing)
+
+
 def draw_board(screen):
-    width, height = screen.get_size()
-    spacing = min(width, height) * 0.82 / (GRID_SIZE - 1)
-    radius = max(2, round(spacing * 0.43))
-    center_x, center_y = width // 2, height // 2
-    first_x = center_x - spacing * (GRID_SIZE - 1) / 2
-    first_y = center_y - spacing * (GRID_SIZE - 1) / 2
-    screen.fill((0, 0, 0))
+    spacing, first_x, first_y = grid_metrics(screen.get_size())
+    radius = cell_radius(spacing)
+    screen.fill(BACKGROUND_COLOR)
     for color_name, coordinates in BOARD_CELLS.items():
         for x, y in coordinates:
             pixel_x = round(first_x + x * spacing)
             pixel_y = round(first_y + y * spacing)
             pygame.draw.circle(screen, CELL_COLORS[color_name], (pixel_x, pixel_y), radius)
 
-def run():
-    pygame.init()
-    screen = pygame.display.set_mode((1920, 1080))
-    pygame.display.set_caption("Quantum Richu Rachu")
-    draw_board(screen)
-    pygame.display.flip()
+def run(fullscreen=True):
+    if __package__:
+        from .game import run_game
+    else:
+        from game import run_game
 
-    clock = pygame.time.Clock()
-    running = True
-    while running:
-        for event in pygame.event.get():
-            if event.type == pygame.QUIT:
-                running = False
-        clock.tick(60)
-
-    pygame.quit()
+    run_game(fullscreen=fullscreen)

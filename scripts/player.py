@@ -73,3 +73,5 @@ ROUTES = {
         60: (7, 9), 61: (7, 8),
     },
 }
+
+PLAYER_ORDER = ("red", "green", "blue", "yellow")
