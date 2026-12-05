@@ -102,8 +102,23 @@ LEFT_MOUSE_BUTTON = 1
 
 
 class Game(ProbabilityGame):
-    def __init__(self):
+    def __init__(self, players=PLAYER_ORDER):
+        players = tuple(players)
+        if (
+            len(players) not in (2, 3, 4)
+            or len(set(players)) != len(players)
+            or any(color not in PLAYER_ORDER for color in players)
+        ):
+            raise ValueError("players must contain 2, 3, or 4 unique colors")
+
         super().__init__()
+        self.players = players
+        for color in PLAYER_ORDER:
+            if color not in self.players:
+                for probabilities in self.board.values():
+                    probabilities[color] = 0.0
+                self.locked_steps[color].clear()
+
         self.turn_index = 0
         self.turn_count = 0
         self.last_action = None
@@ -111,11 +126,11 @@ class Game(ProbabilityGame):
 
     @property
     def current_player(self):
-        return PLAYER_ORDER[self.turn_index]
+        return self.players[self.turn_index]
 
     @property
     def winner(self):
-        for color in PLAYER_ORDER:
+        for color in self.players:
             if self.home_mass(color) > PROBABILITY_TOLERANCE:
                 continue
             first_final_step = self._final_step_start(color)
@@ -148,7 +163,7 @@ class Game(ProbabilityGame):
         if not self.release_die_from_home(color, home_cell):
             return False
         self.last_action = (color, "home", UNIT_PROBABILITY)
-        self.turn_index = (self.turn_index + 1) % len(PLAYER_ORDER)
+        self.turn_index = (self.turn_index + 1) % len(self.players)
         self.turn_count += 1
         return True
 
@@ -166,7 +181,7 @@ class Game(ProbabilityGame):
             if not self.release_die_from_home(color, cell):
                 return False
             self.last_action = (color, "home", UNIT_PROBABILITY)
-            self.turn_index = (self.turn_index + 1) % len(PLAYER_ORDER)
+            self.turn_index = (self.turn_index + 1) % len(self.players)
             self.turn_count += 1
             return True
 
@@ -181,13 +196,13 @@ class Game(ProbabilityGame):
         if not self.step_from(color, cell):
             return False
         self.last_action = (color, step, probability)
-        self.turn_index = (self.turn_index + 1) % len(PLAYER_ORDER)
+        self.turn_index = (self.turn_index + 1) % len(self.players)
         self.turn_count += 1
         return True
 
     def measure_all(self, rng=None):
         self.last_measurement = super().measure_all(rng)
-        self.turn_index = (self.turn_index + 1) % len(PLAYER_ORDER)
+        self.turn_index = (self.turn_index + 1) % len(self.players)
         self.turn_count += 1
         return self.last_measurement
 
@@ -351,7 +366,7 @@ def draw_game(screen, game, message=""):
                 ACTIVE_MARKER_OUTLINE_WIDTH,
             )
 
-    for color in PLAYER_ORDER:
+    for color in game.players:
         for step in game.locked_steps[color]:
             center = grid_to_screen(screen.get_size(), ROUTES[color][step])
             pygame.draw.circle(screen, FINISHED_DIE_COLOR, center, radius + 2, 3)
@@ -366,13 +381,13 @@ def draw_game(screen, game, message=""):
     screen.blit(title_font.render("Quantum Richu-Rachu", True, TITLE_COLOR), TITLE_POSITION)
 
     active_color = game.current_player
-    turn_label = f"{active_color.upper()} TO MOVE  |  Turn {game.turn_count // len(PLAYER_ORDER) + 1}"
+    turn_label = f"{active_color.upper()} TO MOVE  |  Turn {game.turn_count // len(game.players) + 1}"
     screen.blit(body_font.render(turn_label, True, CELL_COLORS[active_color]), (TEXT_LEFT, TURN_LABEL_TOP))
 
     panel_x = max(width - SIDEBAR_WIDTH, SIDEBAR_MARGIN)
     panel_y = SIDEBAR_TOP
     screen.blit(body_font.render("Players", True, PANEL_TEXT_COLOR), (panel_x, panel_y))
-    for index, color in enumerate(PLAYER_ORDER):
+    for index, color in enumerate(game.players):
         y = panel_y + SIDEBAR_PLAYER_LIST_OFFSET + index * SIDEBAR_PLAYER_ROW_SPACING
         pygame.draw.circle(
             screen,
@@ -430,14 +445,14 @@ def draw_game(screen, game, message=""):
         hover_values = ", ".join(
             f"{color.title()} {format_probability(mass)}"
             for color, mass in masses.items()
-            if mass > PROBABILITY_TOLERANCE
+            if color in game.players and mass > PROBABILITY_TOLERANCE
         )
         if hover_values:
             screen.blit(small_font.render(hover_values, True, WHITE), (TEXT_LEFT, HOVER_TEXT_TOP))
 
 
 
-def run_game(fullscreen=True):
+def run_game(fullscreen=True, players=PLAYER_ORDER):
     pygame.init()
     if fullscreen:
         screen = pygame.display.set_mode((0, 0), pygame.FULLSCREEN)
@@ -445,7 +460,7 @@ def run_game(fullscreen=True):
         screen = pygame.display.set_mode(DEFAULT_WINDOW_SIZE)
     pygame.display.set_caption("Quantum Richu-Rachu")
 
-    game = Game()
+    game = Game(players)
     message = "Click the outlined starting piece to move."
     clock = pygame.time.Clock()
     running = True
@@ -461,7 +476,7 @@ def run_game(fullscreen=True):
                 elif event.type == pygame.MOUSEBUTTONDOWN and event.button == LEFT_MOUSE_BUTTON:
                     buttons = winner_button_rects(screen.get_size())
                     if buttons["replay"].collidepoint(event.pos):
-                        game = Game()
+                        game = Game(players)
                         message = "Click the outlined starting piece to move."
                     elif buttons["quit"].collidepoint(event.pos):
                         running = False
