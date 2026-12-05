@@ -285,6 +285,24 @@ def draw_game(screen, game, message=""):
     spacing, _, _ = grid_metrics(screen.get_size())
     radius = cell_radius(spacing)
 
+    pie_radius = max(1, radius - 1)
+
+    for color, cells in HOME_CELLS.items():
+        home_mass = game.home_mass(color)
+        for index, cell in enumerate(cells):
+            mass = min(1.0, home_mass - index)
+            if mass <= PROBABILITY_TOLERANCE:
+                break
+            center = grid_to_screen(screen.get_size(), cell)
+            draw_sector(
+                screen,
+                CELL_COLORS[color],
+                center,
+                pie_radius,
+                -math.pi / 2,
+                math.tau * (mass - 0.25),
+            )
+
     home_cells = {cell for cells in HOME_CELLS.values() for cell in cells}
     for coordinate, player_probabilities in game.board.items():
         if coordinate in home_cells:
@@ -299,7 +317,6 @@ def draw_game(screen, game, message=""):
 
         total_probability = sum(probability for _, probability in visible_values)
         center = grid_to_screen(screen.get_size(), coordinate)
-        pie_radius = max(1, radius - 1)
         layers = math.ceil(total_probability - PROBABILITY_TOLERANCE)
         offset = min(pie_radius / 4, spacing / (4 * max(1, layers - 1)))
 

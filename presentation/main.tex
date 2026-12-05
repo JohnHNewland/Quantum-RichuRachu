@@ -1,0 +1,56 @@
+\documentclass[aspectratio=169,11pt]{beamer}
+
+\usepackage[T1]{fontenc}
+\usepackage[latvian]{babel}
+
+\definecolor{BoardGreen}{HTML}{18563A}
+\setbeamercolor{structure}{fg=BoardGreen}
+\setbeamercolor{frametitle}{fg=white,bg=BoardGreen}
+\setbeamertemplate{navigation symbols}{}
+\setbeamertemplate{footline}[frame number]
+
+% Aizstājiet autoru un kursa nosaukumu pirms prezentēšanas.
+\title{Kvantu rači}
+\subtitle{Riču raču ar varbūtību sadalījumiem}
+\author{Komandas dalībnieki}
+\institute{Kursa nosaukums}
+\date{\today}
+
+\begin{document}
+
+\begin{frame}
+  \titlepage
+\end{frame}
+
+\begin{frame}{Spēles ideja}
+  \begin{itemize}
+    \item Katram spēlētājam ir četras figūras. Viena sāk uz starta lauciņa, trīs paliek mājās.
+    \item Lauciņā glabā katras krāsas varbūtības masu.
+    \item Gājiens sadala masu starp sešiem iespējamajiem soļiem.
+  \end{itemize}
+\end{frame}
+
+\begin{frame}{Sadursmes un mērījums}
+  \begin{itemize}
+    \item Ja lauciņā ienāk masa $a$ un tur ir pretinieka masa $p$, uz mājām nosūta $\min(p, ap)$ no pretinieka masas.
+    \item Mērījums pārvērš sadalīto masu figūrās, saglabājot katra spēlētāja figūru skaitu.
+    \item Pēc mērījuma uz viena lauciņa var atrasties vairāku spēlētāju figūras.
+  \end{itemize}
+\end{frame}
+
+\begin{frame}{Demonstrācija}
+  \begin{enumerate}
+    \item Pārvietot figūru no starta lauciņa.
+    \item Izvēlēties \emph{Iziet no mājas}.
+    \item Parādīt sadursmi, mērījumu un figūru attēlojumu.
+  \end{enumerate}
+\end{frame}
+
+\begin{frame}{Secinājumi}
+  \begin{itemize}
+    \item Varbūtību sadalījums ļauj vienlaikus attēlot vairākus iespējamos gājiena iznākumus.
+    \item Spēles modelis ir varbūtiska nejauša pastaiga ar atliktu mērījumu.
+  \end{itemize}
+\end{frame}
+
+\end{document}
