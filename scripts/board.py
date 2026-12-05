@@ -6,6 +6,12 @@ CELL_COLORS = {
     "yellow": (242, 190, 38),
     "red": (220, 55, 48),
 }
+HOME_CELLS = {
+    "green": [(1, 3), (2, 3), (1, 4), (2, 4)],
+    "blue": [(10, 1), (11, 1), (10, 2), (11, 2)],
+    "yellow": [(3, 12), (4, 12), (3, 13), (4, 13)],
+    "red": [(12, 10), (13, 10), (12, 11), (13, 11)],
+}
 # Keys are global (x, y) grid coordinates: x is the column, y is the row.
 BOARD_CELLS = {
     "track": [
