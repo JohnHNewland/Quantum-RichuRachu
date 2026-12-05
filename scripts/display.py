@@ -6,8 +6,10 @@ import pygame
 
 try:
     from .board import BOARD_CELLS, CELL_COLORS, GRID_SIZE
+    from .player import PLAYER_ORDER
 except ImportError:
     from board import BOARD_CELLS, CELL_COLORS, GRID_SIZE
+    from player import PLAYER_ORDER
 
 
 DEFAULT_WINDOW_SIZE = (960, 640)
@@ -96,10 +98,10 @@ def draw_board(screen):
             pixel_y = round(first_y + y * spacing)
             pygame.draw.circle(screen, field_color, (pixel_x, pixel_y), radius)
 
-def run(fullscreen=True):
+def run(fullscreen=True, players=PLAYER_ORDER):
     if __package__:
         from .game import run_game
     else:
         from game import run_game
 
-    run_game(fullscreen=fullscreen)
+    run_game(fullscreen=fullscreen, players=players)

@@ -206,6 +206,16 @@ class GameTests(unittest.TestCase):
                 self.assertTrue(game.step_current_player(game.home_dice[color][0]))
                 self.assertEqual(game.current_player, next_color)
 
+    def test_selected_players_alone_start_and_take_turns(self):
+        game = Game(("green", "blue"))
+
+        self.assertEqual(game.players, ("green", "blue"))
+        self.assertEqual(game.current_player, "green")
+        for color in ("red", "yellow"):
+            self.assertEqual(sum(game.field(color)) + game.home_mass(color), 0)
+        self.assertTrue(game.step_current_player(ROUTES["green"][0]))
+        self.assertEqual(game.current_player, "blue")
+
     def test_clicking_a_home_die_does_not_release_when_spawn_is_occupied(self):
         game = self.game_with_dice_count(2)
         red_home = game.home_dice["red"][0]
