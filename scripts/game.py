@@ -5,6 +5,7 @@ if __package__:
     from .display import (
         DEFAULT_WINDOW_SIZE,
         TARGET_FRAME_RATE,
+        UI_FONT_NAME,
         cell_radius,
         draw_board,
         grid_metrics,
@@ -13,6 +14,7 @@ if __package__:
     from .player import ROUTES
     from .step import (
         DIE_FACE_COUNT,
+        MAX_DICE,
         PLAYER_ORDER,
         PROBABILITY_TOLERANCE,
         UNIT_PROBABILITY,
@@ -23,6 +25,7 @@ else:
     from display import (
         DEFAULT_WINDOW_SIZE,
         TARGET_FRAME_RATE,
+        UI_FONT_NAME,
         cell_radius,
         draw_board,
         grid_metrics,
@@ -31,6 +34,7 @@ else:
     from player import ROUTES
     from step import (
         DIE_FACE_COUNT,
+        MAX_DICE,
         PLAYER_ORDER,
         PROBABILITY_TOLERANCE,
         UNIT_PROBABILITY,
@@ -48,16 +52,19 @@ SIDEBAR_CONTENT_MARGIN = 40
 PLAYER_TEXT_OFFSET = 24
 MEASURE_BUTTON_WIDTH = SIDEBAR_WIDTH - 2 * SIDEBAR_CONTENT_MARGIN
 MEASURE_BUTTON_HEIGHT = 48
+BUTTON_LABEL_HORIZONTAL_PADDING = 12
 MEASURE_BUTTON_TOP = (
     SIDEBAR_TOP
     + SIDEBAR_PLAYER_LIST_OFFSET
     + len(PLAYER_ORDER) * SIDEBAR_PLAYER_ROW_SPACING
     + SIDEBAR_SECTION_GAP
 )
+ADD_DIE_BUTTON_TOP = MEASURE_BUTTON_TOP + MEASURE_BUTTON_HEIGHT + 12
 PROBABILITY_DECIMAL_PLACES = 2
 MIN_DIE_MARKER_RADIUS = 6
-MIN_PROBABILITY_FONT_SIZE = 11
+BASE_PROBABILITY_FONT_SIZE = 11
 PROBABILITY_FONT_SCALE = 0.22
+PROBABILITY_CELL_WIDTH_RATIO = 0.9
 MIN_TITLE_FONT_SIZE = 30
 MAX_TITLE_FONT_SIZE = 52
 TITLE_FONT_HEIGHT_DIVISOR = 18
@@ -84,6 +91,8 @@ PANEL_TEXT_COLOR = (220, 220, 225)
 PLAYER_TEXT_COLOR = (235, 235, 240)
 RULE_TEXT_COLOR = (190, 190, 200)
 MEASURE_BUTTON_COLOR = (48, 69, 96)
+ADD_DIE_BUTTON_COLOR = (48, 96, 69)
+DISABLED_BUTTON_COLOR = (56, 56, 62)
 MEASURE_BUTTON_CORNER_RADIUS = 8
 STATUS_MESSAGE_COLOR = (255, 220, 120)
 LEFT_MOUSE_BUTTON = 1
@@ -100,6 +109,24 @@ class Game(ProbabilityGame):
     @property
     def current_player(self):
         return PLAYER_ORDER[self.turn_index]
+
+    def can_add_die(self):
+        color = self.current_player
+        spawn_cell = ROUTES[color][0]
+        return (
+            self.board[spawn_cell][color] <= PROBABILITY_TOLERANCE
+            and sum(self.field(color)) < MAX_DICE - PROBABILITY_TOLERANCE
+        )
+
+    def add_die_for_current_player(self):
+        color = self.current_player
+        if not self.can_add_die():
+            return False
+
+        super().add_die(color)
+        self.turn_index = (self.turn_index + 1) % len(PLAYER_ORDER)
+        self.turn_count += 1
+        return True
 
     @property
     def probabilities(self):
@@ -148,8 +175,46 @@ def measure_button_rect(screen_size):
     return pygame.Rect(panel_x, MEASURE_BUTTON_TOP, button_width, MEASURE_BUTTON_HEIGHT)
 
 
+def add_die_button_rect(screen_size):
+    measure_button = measure_button_rect(screen_size)
+    return pygame.Rect(
+        measure_button.x,
+        ADD_DIE_BUTTON_TOP,
+        measure_button.width,
+        MEASURE_BUTTON_HEIGHT,
+    )
+
+
+def button_label_font(text, font_size, button_rect):
+    available_width = max(1, button_rect.width - 2 * BUTTON_LABEL_HORIZONTAL_PADDING)
+    while font_size > 1:
+        font = pygame.font.SysFont(UI_FONT_NAME, font_size)
+        if font.size(text)[0] <= available_width:
+            return font
+        font_size -= 1
+    return pygame.font.SysFont(UI_FONT_NAME, font_size)
+
+
 def format_probability(probability):
     return f"{probability:.{PROBABILITY_DECIMAL_PLACES}%}"
+
+
+def probability_label_font(text, spacing, font_cache):
+    available_width = max(1, round(spacing * PROBABILITY_CELL_WIDTH_RATIO))
+    font_size = max(BASE_PROBABILITY_FONT_SIZE, round(spacing * PROBABILITY_FONT_SCALE))
+    while font_size > 1:
+        font = font_cache.get(font_size)
+        if font is None:
+            font = pygame.font.SysFont(UI_FONT_NAME, font_size)
+            font_cache[font_size] = font
+        if font.size(text)[0] <= available_width:
+            return font
+        font_size -= 1
+    font = font_cache.get(font_size)
+    if font is None:
+        font = pygame.font.SysFont(UI_FONT_NAME, font_size)
+        font_cache[font_size] = font
+    return font
 
 
 MEASURED_MESSAGE = (
@@ -161,42 +226,39 @@ def draw_game(screen, game, message=""):
     draw_board(screen)
     width, height = screen.get_size()
     spacing, _, _ = grid_metrics(screen.get_size())
-    probability_font = pygame.font.Font(
-        None, max(MIN_PROBABILITY_FONT_SIZE, round(spacing * PROBABILITY_FONT_SCALE))
-    )
+    probability_fonts = {}
 
     for color in PLAYER_ORDER:
         dice = game.dice[color]
         die_count = len(dice)
         die_radius = max(MIN_DIE_MARKER_RADIUS, round(cell_radius(spacing) / (die_count + 1)))
-        for die in dice:
-            for step, coordinate in ROUTES[color].items():
-                probability = die[step]
-                if probability <= PROBABILITY_TOLERANCE:
-                    continue
+        for step, coordinate in ROUTES[color].items():
+            probability = sum(die[step] for die in dice)
+            if probability <= PROBABILITY_TOLERANCE:
+                continue
 
-                marker_center = grid_to_screen(screen.get_size(), coordinate)
-                if color == game.current_player:
-                    pygame.draw.circle(
-                        screen,
-                        WHITE,
-                        marker_center,
-                        die_radius + ACTIVE_MARKER_OUTLINE_PADDING,
-                        ACTIVE_MARKER_OUTLINE_WIDTH,
-                    )
-                pygame.draw.circle(screen, CELL_COLORS[color], marker_center, die_radius)
-                label = probability_font.render(format_probability(probability), True, WHITE)
-                screen.blit(label, label.get_rect(center=marker_center))
+            marker_center = grid_to_screen(screen.get_size(), coordinate)
+            if color == game.current_player:
+                pygame.draw.circle(
+                    screen,
+                    WHITE,
+                    marker_center,
+                    die_radius + ACTIVE_MARKER_OUTLINE_PADDING,
+                    ACTIVE_MARKER_OUTLINE_WIDTH,
+                )
+            pygame.draw.circle(screen, CELL_COLORS[color], marker_center, die_radius)
+            label_text = format_probability(probability)
+            probability_font = probability_label_font(label_text, spacing, probability_fonts)
+            label = probability_font.render(label_text, True, WHITE)
+            screen.blit(label, label.get_rect(center=marker_center))
 
-    title_font = pygame.font.Font(
-        None, max(MIN_TITLE_FONT_SIZE, min(MAX_TITLE_FONT_SIZE, height // TITLE_FONT_HEIGHT_DIVISOR))
+    title_font = pygame.font.SysFont(
+        UI_FONT_NAME, max(MIN_TITLE_FONT_SIZE, min(MAX_TITLE_FONT_SIZE, height // TITLE_FONT_HEIGHT_DIVISOR))
     )
-    body_font = pygame.font.Font(
-        None, max(MIN_BODY_FONT_SIZE, min(MAX_BODY_FONT_SIZE, height // BODY_FONT_HEIGHT_DIVISOR))
-    )
-    small_font = pygame.font.Font(
-        None, max(MIN_SMALL_FONT_SIZE, min(MAX_SMALL_FONT_SIZE, height // SMALL_FONT_HEIGHT_DIVISOR))
-    )
+    body_font_size = max(MIN_BODY_FONT_SIZE, min(MAX_BODY_FONT_SIZE, height // BODY_FONT_HEIGHT_DIVISOR))
+    body_font = pygame.font.SysFont(UI_FONT_NAME, body_font_size)
+    small_font_size = max(MIN_SMALL_FONT_SIZE, min(MAX_SMALL_FONT_SIZE, height // SMALL_FONT_HEIGHT_DIVISOR))
+    small_font = pygame.font.SysFont(UI_FONT_NAME, small_font_size)
     screen.blit(title_font.render("Quantum Richu-Rachu", True, TITLE_COLOR), TITLE_POSITION)
 
     active_color = game.current_player
@@ -225,15 +287,30 @@ def draw_game(screen, game, message=""):
         measure_button,
         border_radius=MEASURE_BUTTON_CORNER_RADIUS,
     )
-    measure_label = body_font.render("Measure all dice (M)", True, TITLE_COLOR)
+    measure_label_font = button_label_font("Measure all dice (M)", body_font_size, measure_button)
+    measure_label = measure_label_font.render("Measure all dice (M)", True, TITLE_COLOR)
     screen.blit(measure_label, measure_label.get_rect(center=measure_button.center))
 
-    instruction = "Click a highlighted cell to step its probability."
+    add_die_button = add_die_button_rect(screen.get_size())
+    add_die_available = game.can_add_die()
+    pygame.draw.rect(
+        screen,
+        ADD_DIE_BUTTON_COLOR if add_die_available else DISABLED_BUTTON_COLOR,
+        add_die_button,
+        border_radius=MEASURE_BUTTON_CORNER_RADIUS,
+    )
+    add_die_label_font = button_label_font("Add die (A)", small_font_size, add_die_button)
+    add_die_label = add_die_label_font.render("Add die (A)", True, TITLE_COLOR)
+    screen.blit(add_die_label, add_die_label.get_rect(center=add_die_button.center))
+
+    instruction = "Click a highlighted cell to move, or press A to add a die (skips your turn)."
     screen.blit(
         small_font.render(instruction, True, PANEL_TEXT_COLOR),
         (TEXT_LEFT, height - FOOTER_INSTRUCTION_OFFSET),
     )
-    rule = f"Each click spreads it equally across the next 1–{DIE_FACE_COUNT} route steps."
+    rule = (
+        f"Adding a die requires your spawn to be clear. Each move spreads it across 1–{DIE_FACE_COUNT} steps."
+    )
     screen.blit(
         small_font.render(rule, True, RULE_TEXT_COLOR),
         (TEXT_LEFT, height - FOOTER_RULE_OFFSET),
@@ -281,6 +358,15 @@ def run_game(fullscreen=True):
                 game.measure_all()
                 message = MEASURED_MESSAGE
                 screen_changed = True
+            elif event.type == pygame.KEYDOWN and event.key == pygame.K_a:
+                active_color = game.current_player
+                if game.add_die_for_current_player():
+                    message = f"{active_color.title()} added a die; turn passed."
+                elif sum(game.field(active_color)) >= MAX_DICE - PROBABILITY_TOLERANCE:
+                    message = f"{active_color.title()} already has the maximum of {MAX_DICE} dice."
+                else:
+                    message = f"Move {active_color.title()}'s dice off spawn before adding one."
+                screen_changed = True
             elif event.type == pygame.MOUSEMOTION:
                 screen_changed = True
             elif event.type == pygame.MOUSEBUTTONDOWN and event.button == LEFT_MOUSE_BUTTON:
@@ -288,6 +374,13 @@ def run_game(fullscreen=True):
                 if measure_button_rect(screen.get_size()).collidepoint(event.pos):
                     game.measure_all()
                     message = MEASURED_MESSAGE
+                elif add_die_button_rect(screen.get_size()).collidepoint(event.pos):
+                    if game.add_die_for_current_player():
+                        message = f"{active_color.title()} added a die; turn passed."
+                    elif sum(game.field(active_color)) >= MAX_DICE - PROBABILITY_TOLERANCE:
+                        message = f"{active_color.title()} already has the maximum of {MAX_DICE} dice."
+                    else:
+                        message = f"Move {active_color.title()}'s dice off spawn before adding one."
                 else:
                     cell = board_cell_at(event.pos, screen.get_size())
                     if cell is not None and game.step_current_player(cell):

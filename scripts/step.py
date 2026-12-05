@@ -9,6 +9,7 @@ else:
 
 
 DIE_FACE_COUNT = 6
+MAX_DICE = 4
 UNIT_PROBABILITY = 1.0
 PROBABILITY_TOLERANCE = 1e-12
 
@@ -75,6 +76,8 @@ class Game(BoardGame):
             cell = ROUTES[color][0]
         if cell not in ROUTES[color].values():
             raise ValueError(f"{cell} is not on {color}'s route")
+        if sum(self.field(color)) >= MAX_DICE - PROBABILITY_TOLERANCE:
+            raise ValueError(f"{color} already has the maximum of {MAX_DICE} dice")
         self.board[cell][color] += UNIT_PROBABILITY
 
     def step_from(self, color, cell):
@@ -140,5 +143,5 @@ class Game(BoardGame):
         return split_field(self.field(color), n)
 
     def probabilities_at(self, cell):
-        """Return values in red, green, blue, yellow order."""
+        """Return values in clockwise player order."""
         return tuple(self.board[cell][color] for color in PLAYER_ORDER)

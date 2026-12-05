@@ -68,14 +68,16 @@ def _button_layout(size, page, fullscreen):
 def _draw_menu(screen, page, fullscreen):
     width, height = screen.get_size()
     screen.fill(BACKGROUND_COLOR)
-    title_font = pygame.font.Font(
-        None, max(MIN_TITLE_FONT_SIZE, min(MAX_TITLE_FONT_SIZE, height // TITLE_FONT_HEIGHT_DIVISOR))
+    title_font = pygame.font.SysFont(
+        display.UI_FONT_NAME,
+        max(MIN_TITLE_FONT_SIZE, min(MAX_TITLE_FONT_SIZE, height // TITLE_FONT_HEIGHT_DIVISOR)),
     )
-    button_font = pygame.font.Font(
-        None, max(MIN_BUTTON_FONT_SIZE, min(MAX_BUTTON_FONT_SIZE, height // BUTTON_FONT_HEIGHT_DIVISOR))
+    button_font = pygame.font.SysFont(
+        display.UI_FONT_NAME,
+        max(MIN_BUTTON_FONT_SIZE, min(MAX_BUTTON_FONT_SIZE, height // BUTTON_FONT_HEIGHT_DIVISOR)),
     )
-    settings_font = pygame.font.Font(
-        None,
+    settings_font = pygame.font.SysFont(
+        display.UI_FONT_NAME,
         max(
             MIN_SETTINGS_FONT_SIZE,
             min(MAX_SETTINGS_FONT_SIZE, height // SETTINGS_FONT_HEIGHT_DIVISOR),
