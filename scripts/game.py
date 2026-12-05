@@ -203,7 +203,11 @@ def draw_game(screen, game):
 
     winner = game.winner
     current_player = game.current_player
-    locked_cells = {ROUTES[current_player][step] for step in game.locked_steps[current_player]}
+    locked_cells = {
+        ROUTES[color][step]
+        for color in game.players
+        for step in game.locked_steps[color]
+    }
     home_cells = {cell for cells in HOME_CELLS.values() for cell in cells}
     for coordinate, player_probabilities in game.board.items():
         if coordinate in home_cells:
@@ -221,12 +225,17 @@ def draw_game(screen, game):
         total_probability = sum(probability for _, probability in visible_values)
         center = grid_to_screen(board.get_size(), coordinate)
         layers = math.ceil(total_probability - PROBABILITY_TOLERANCE)
-        offset = min(pie_radius / 4, spacing / (4 * max(1, layers - 1)))
+        offset = min(pie_radius / 3, spacing / (3 * max(1, layers - 1)))
 
         # Draw from bottom to top so each circle overlaps the one below it.
         for layer in range(layers):
             shift = round(layer * offset)
             layer_center = center[0], center[1] - shift
+            layer_mass = min(1.0, total_probability - layer)
+            start_turn = -0.25
+            if layer > 0 and layer_mass < 1.0:
+                # Center a partial top layer around twelve o'clock.
+                start_turn -= layer_mass / 2
             mass_start = 0.0
             for color, probability in visible_values:
                 mass_end = mass_start + probability
@@ -238,30 +247,15 @@ def draw_game(screen, game):
                         CELL_COLORS[color],
                         layer_center,
                         pie_radius,
-                        math.tau * (sector_start - 0.25),
-                        math.tau * (sector_end - 0.25),
+                        math.tau * (sector_start + start_turn),
+                        math.tau * (sector_end + start_turn),
                     )
                 mass_start = mass_end
 
-        pygame.draw.circle(board, (20, 20, 20), center, radius, 1)
-        active_probability = player_probabilities[current_player]
-        if (
-            winner is None
-            and active_probability > PROBABILITY_TOLERANCE
-            and coordinate not in locked_cells
-        ):
-            pygame.draw.circle(
-                board,
-                WHITE,
-                center,
-                radius + 3,
-                2,
-            )
-
-    for color in game.players:
-        for step in game.locked_steps[color]:
-            center = grid_to_screen(board.get_size(), ROUTES[color][step])
-            pygame.draw.circle(board, FINISHED_DIE_COLOR, center, radius + 2, 3)
+        if coordinate in locked_cells:
+            pygame.draw.circle(board, FINISHED_DIE_COLOR, layer_center, radius + 2, 3)
+        elif winner is None and player_probabilities[current_player] > PROBABILITY_TOLERANCE:
+            pygame.draw.circle(board, WHITE, layer_center, radius + 3, 2)
 
     if winner is None:
         player = PLAYER_NAMES[current_player]

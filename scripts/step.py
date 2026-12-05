@@ -145,7 +145,11 @@ class Game(BoardGame):
         finish_step = len(route) - 1
         arrivals = {}
         for roll in range(1, DIE_FACE_COUNT + 1):
-            destination = route[min(step + roll, finish_step)]
+            destination_step = step + roll
+            if destination_step > finish_step:
+                overshoot = destination_step - finish_step
+                destination_step = finish_step - overshoot
+            destination = route[destination_step]
             arrivals[destination] = arrivals.get(destination, 0.0) + share
         for destination, arriving_mass in arrivals.items():
             self._arrive(color, destination, arriving_mass)
