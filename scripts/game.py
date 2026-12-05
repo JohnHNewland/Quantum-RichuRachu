@@ -252,10 +252,28 @@ def draw_game(screen, game):
                     )
                 mass_start = mass_end
 
+        highlight = None
         if coordinate in locked_cells:
-            pygame.draw.circle(board, FINISHED_DIE_COLOR, layer_center, radius + 2, 3)
+            highlight = FINISHED_DIE_COLOR
         elif winner is None and player_probabilities[current_player] > PROBABILITY_TOLERANCE:
-            pygame.draw.circle(board, WHITE, layer_center, radius + 3, 2)
+            highlight = WHITE
+
+        if highlight is not None:
+            outline_radius = radius + 2
+            if layer_mass >= 1.0 - PROBABILITY_TOLERANCE:
+                pygame.draw.circle(board, highlight, layer_center, outline_radius, 2)
+            else:
+                outline = pygame.Rect(0, 0, 2 * outline_radius, 2 * outline_radius)
+                outline.center = layer_center
+                # Pygame arcs run counterclockwise, opposite to the filled slices.
+                pygame.draw.arc(
+                    board,
+                    highlight,
+                    outline,
+                    -math.tau * (start_turn + layer_mass),
+                    -math.tau * start_turn,
+                    2,
+                )
 
     if winner is None:
         player = PLAYER_NAMES[current_player]
