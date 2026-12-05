@@ -46,6 +46,7 @@ else:
 
 GUIDE_HEIGHT = 76
 GUIDE_COLOR = (160, 160, 160)
+LAYER_BORDER_COLOR = (22, 22, 22)
 WHITE = (255, 255, 255)
 FINISHED_DIE_COLOR = (255, 215, 0)
 PLAYER_NAMES = {
@@ -251,6 +252,17 @@ def draw_game(screen, game):
                         math.tau * (sector_end + start_turn),
                     )
                 mass_start = mass_end
+
+            if layers > 1:
+                draw_sector(
+                    board,
+                    LAYER_BORDER_COLOR,
+                    layer_center,
+                    pie_radius,
+                    math.tau * start_turn,
+                    math.tau * (start_turn + layer_mass),
+                    width=1,
+                )
 
         highlight = None
         if coordinate in locked_cells:
