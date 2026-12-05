@@ -330,6 +330,8 @@ def draw_game(screen, game, message=""):
         if not visible_values:
             continue
 
+        # Layers are drawn bottom-to-top, so larger masses must come first.
+        visible_values.sort(key=lambda value: value[1], reverse=True)
         total_probability = sum(probability for _, probability in visible_values)
         center = grid_to_screen(screen.get_size(), coordinate)
         layers = math.ceil(total_probability - PROBABILITY_TOLERANCE)
@@ -406,8 +408,9 @@ def draw_game(screen, game, message=""):
         measure_button,
         border_radius=MEASURE_BUTTON_CORNER_RADIUS,
     )
-    measure_label_font = button_label_font("Measure all dice (M)", body_font_size, measure_button)
-    measure_label = measure_label_font.render("Measure all dice (M)", True, TITLE_COLOR)
+    measure_button_text = "Izmērīt visus kauliņus (M)"
+    measure_label_font = button_label_font(measure_button_text, body_font_size, measure_button)
+    measure_label = measure_label_font.render(measure_button_text, True, TITLE_COLOR)
     screen.blit(measure_label, measure_label.get_rect(center=measure_button.center))
 
     release_die_button = release_die_button_rect(screen.get_size())
