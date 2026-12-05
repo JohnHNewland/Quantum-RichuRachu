@@ -1,3 +1,5 @@
+import math
+
 import pygame
 
 if __package__:
@@ -8,6 +10,7 @@ if __package__:
         UI_FONT_NAME,
         cell_radius,
         draw_board,
+        draw_sector,
         grid_metrics,
         grid_to_screen,
     )
@@ -28,6 +31,7 @@ else:
         UI_FONT_NAME,
         cell_radius,
         draw_board,
+        draw_sector,
         grid_metrics,
         grid_to_screen,
     )
@@ -227,30 +231,57 @@ def draw_game(screen, game, message=""):
     width, height = screen.get_size()
     spacing, _, _ = grid_metrics(screen.get_size())
     probability_fonts = {}
+    radius = cell_radius(spacing)
 
-    for color in PLAYER_ORDER:
-        dice = game.dice[color]
-        die_count = len(dice)
-        die_radius = max(MIN_DIE_MARKER_RADIUS, round(cell_radius(spacing) / (die_count + 1)))
-        for step, coordinate in ROUTES[color].items():
-            probability = sum(die[step] for die in dice)
-            if probability <= PROBABILITY_TOLERANCE:
-                continue
+    for coordinate, player_probabilities in game.board.items():
+        visible_values = [
+            (color, probability)
+            for color, probability in player_probabilities.items()
+            if probability > PROBABILITY_TOLERANCE
+        ]
+        if not visible_values:
+            continue
 
-            marker_center = grid_to_screen(screen.get_size(), coordinate)
-            if color == game.current_player:
-                pygame.draw.circle(
-                    screen,
-                    WHITE,
-                    marker_center,
-                    die_radius + ACTIVE_MARKER_OUTLINE_PADDING,
-                    ACTIVE_MARKER_OUTLINE_WIDTH,
-                )
-            pygame.draw.circle(screen, CELL_COLORS[color], marker_center, die_radius)
+        total_probability = sum(probability for _, probability in visible_values)
+        scale = 1 / total_probability if total_probability > 1 else 1
+        center = grid_to_screen(screen.get_size(), coordinate)
+        angle = -math.pi / 2
+        for color, probability in visible_values:
+            next_angle = angle + 2 * math.pi * probability * scale
+            draw_sector(
+                screen,
+                CELL_COLORS[color],
+                center,
+                max(1, radius - 1),
+                angle,
+                next_angle,
+            )
+            angle = next_angle
+
+        pygame.draw.circle(screen, (20, 20, 20), center, radius, 1)
+        active_probability = player_probabilities[game.current_player]
+        if active_probability > PROBABILITY_TOLERANCE:
+            pygame.draw.circle(
+                screen,
+                WHITE,
+                center,
+                radius + ACTIVE_MARKER_OUTLINE_PADDING,
+                ACTIVE_MARKER_OUTLINE_WIDTH,
+            )
+
+        label_color = (
+            game.current_player
+            if active_probability > PROBABILITY_TOLERANCE
+            else visible_values[0][0]
+            if len(visible_values) == 1
+            else None
+        )
+        if label_color is not None:
+            probability = player_probabilities[label_color]
             label_text = format_probability(probability)
             probability_font = probability_label_font(label_text, spacing, probability_fonts)
             label = probability_font.render(label_text, True, WHITE)
-            screen.blit(label, label.get_rect(center=marker_center))
+            screen.blit(label, label.get_rect(center=center))
 
     title_font = pygame.font.SysFont(
         UI_FONT_NAME, max(MIN_TITLE_FONT_SIZE, min(MAX_TITLE_FONT_SIZE, height // TITLE_FONT_HEIGHT_DIVISOR))

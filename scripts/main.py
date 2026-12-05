@@ -3,6 +3,5 @@ if __package__:
 else:
     from start_menu import run
 
-
 if __name__ == "__main__":
     run()

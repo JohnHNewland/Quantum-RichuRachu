@@ -186,34 +186,34 @@ class GameTests(unittest.TestCase):
             self.assertEqual(screen.get_at((0, 0)), (0, 0, 0, 255))
             pygame.quit()
 
-    def test_dice_sharing_a_cell_render_as_one_combined_marker(self):
+    def test_probability_is_rendered_as_a_proportional_cell_fill(self):
         screen_size = (1280, 900)
         with patch.dict(os.environ, {"SDL_VIDEODRIVER": "dummy"}):
             pygame.init()
             try:
                 game = Game()
-                game.add_die("red")
-                red_route = ROUTES["red"]
-                for cell in red_route.values():
-                    game.board[cell]["red"] = 0.0
-                game.board[red_route[1]]["red"] = 0.5
-                game.board[red_route[2]]["red"] = 1.5
+                coordinate = (7, 7)
+                game.board[coordinate]["yellow"] = 1 / 3
                 screen = pygame.Surface(screen_size)
-                shared_center = grid_to_screen(screen_size, red_route[2])
+                center = grid_to_screen(screen_size, coordinate)
+                radius = cell_radius(grid_metrics(screen_size)[0])
 
-                with patch(
-                    "scripts.game.pygame.draw.circle", wraps=pygame.draw.circle
-                ) as draw_circle:
-                    draw_game(screen, game)
+                draw_game(screen, game)
 
-                markers = [
-                    call
-                    for call in draw_circle.call_args_list
-                    if call.args[1] == CELL_COLORS["red"]
-                    and call.args[2] == shared_center
-                    and call.args[3] < cell_radius(grid_metrics(screen_size)[0])
+                annulus_pixels = [
+                    screen.get_at((center[0] + x, center[1] + y))[:3]
+                    for y in range(-radius, radius + 1)
+                    for x in range(-radius, radius + 1)
+                    if radius - 7 <= (x * x + y * y) ** 0.5 <= radius - 2
                 ]
-                self.assertEqual(len(markers), 1)
+                yellow_pixels = sum(
+                    pixel == CELL_COLORS["yellow"] for pixel in annulus_pixels
+                )
+                self.assertAlmostEqual(
+                    yellow_pixels / len(annulus_pixels),
+                    1 / 3,
+                    delta=0.08,
+                )
             finally:
                 pygame.quit()
 
