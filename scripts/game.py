@@ -47,6 +47,7 @@ else:
 GUIDE_HEIGHT = 76
 GUIDE_COLOR = (160, 160, 160)
 LAYER_BORDER_COLOR = (22, 22, 22)
+LAYER_BORDER_WIDTH = 1
 WHITE = (255, 255, 255)
 FINISHED_DIE_COLOR = (255, 215, 0)
 PLAYER_NAMES = {
@@ -173,6 +174,19 @@ def board_cell_at(position, screen_size):
     return grid_x, grid_y
 
 
+def draw_outer_edge(screen, color, center, radius, start_turn, mass):
+    if mass >= 1.0 - PROBABILITY_TOLERANCE:
+        pygame.draw.circle(screen, color, center, radius, 2)
+        return
+
+    bounds = pygame.Rect(0, 0, 2 * radius, 2 * radius)
+    bounds.center = center
+    # Pygame arcs run counterclockwise, opposite to the filled slices.
+    pygame.draw.arc(
+        screen, color, bounds, -math.tau * (start_turn + mass), -math.tau * start_turn, 2
+    )
+
+
 def draw_game(screen, game):
     screen.fill((0, 0, 0))
     board = screen.subsurface(board_rect(screen))
@@ -254,7 +268,19 @@ def draw_game(screen, game):
                 mass_start = mass_end
 
             if layers > 1:
-                pygame.draw.circle(board, LAYER_BORDER_COLOR, layer_center, pie_radius, 1)
+                draw_sector(
+                    board,
+                    LAYER_BORDER_COLOR,
+                    layer_center,
+                    pie_radius,
+                    math.tau * start_turn,
+                    math.tau * (start_turn + layer_mass),
+                    width=LAYER_BORDER_WIDTH,
+                )
+                if layer == layers - 1:
+                    draw_outer_edge(
+                        board, LAYER_BORDER_COLOR, layer_center, pie_radius, start_turn, layer_mass
+                    )
 
         highlight = None
         if coordinate in locked_cells:
@@ -263,21 +289,7 @@ def draw_game(screen, game):
             highlight = WHITE
 
         if highlight is not None:
-            outline_radius = radius + 2
-            if layer_mass >= 1.0 - PROBABILITY_TOLERANCE:
-                pygame.draw.circle(board, highlight, layer_center, outline_radius, 2)
-            else:
-                outline = pygame.Rect(0, 0, 2 * outline_radius, 2 * outline_radius)
-                outline.center = layer_center
-                # Pygame arcs run counterclockwise, opposite to the filled slices.
-                pygame.draw.arc(
-                    board,
-                    highlight,
-                    outline,
-                    -math.tau * (start_turn + layer_mass),
-                    -math.tau * start_turn,
-                    2,
-                )
+            draw_outer_edge(board, highlight, layer_center, radius + 2, start_turn, layer_mass)
 
     if winner is None:
         player = PLAYER_NAMES[current_player]
