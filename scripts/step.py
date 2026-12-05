@@ -1,9 +1,5 @@
-try:
-    from .board import CELL_TYPES
-    from .player import ROUTES
-except ImportError:
-    from board import CELL_TYPES
-    from player import ROUTES
+from .game import Game as BoardGame
+from .player import ROUTES
 
 
 PLAYER_ORDER = ("red", "green", "blue", "yellow")
@@ -39,77 +35,50 @@ def split_field(field, n):
     return dice
 
 
-class Game:
+class Game(BoardGame):
     def __init__(self):
-        self.steps = {
-            color: {cell: step for step, cell in route.items()}
-            for color, route in ROUTES.items()
-        }
-
-        # One die per player, at that player's route start.
-        self.dice = {}
+        super().__init__()
         for color in PLAYER_ORDER:
-            die = [0.0] * len(ROUTES[color])
-            die[0] = 1.0
-            self.dice[color] = [die]
+            self.probabilities[ROUTES[color][0]][color] = 1.0
 
     def field(self, color):
-        """Return this player's combined probability field in route order."""
-        result = [0.0] * len(ROUTES[color])
-        for die in self.dice[color]:
-            for step, probability in enumerate(die):
-                result[step] += probability
-        return result
+        """Return this player's probability field in route order."""
+        return [self.probabilities[cell][color] for cell in ROUTES[color].values()]
 
     @property
     def board(self):
-        """Combined probability at each shared board cell, grouped by player."""
-        result = {cell: dict.fromkeys(PLAYER_ORDER, 0.0) for cell in CELL_TYPES}
-
-        for color in PLAYER_ORDER:
-            for step, cell in ROUTES[color].items():
-                result[cell][color] = self.field(color)[step]
-
-        return result
+        return self.probabilities
 
     def add_die(self, color, cell=None):
-        """Add a die at the player's start, or at a specified route cell."""
-        if color not in self.dice:
+        """Add one piece's mass at the player's start or a specified route cell."""
+        if color not in ROUTES:
             raise ValueError(f"Unknown player: {color}")
-        if len(self.dice[color]) >= MAX_DICE:
+        if sum(self.field(color)) >= MAX_DICE - EPSILON:
             raise ValueError(f"{color} already has {MAX_DICE} dice")
 
-        step = 0 if cell is None else self.steps[color].get(cell)
-        if step is None:
+        if cell is None:
+            cell = ROUTES[color][0]
+        if cell not in ROUTES[color].values():
             raise ValueError(f"{cell} is not on {color}'s route")
-
-        die = [0.0] * len(ROUTES[color])
-        die[step] = 1.0
-        self.dice[color].append(die)
+        self.probabilities[cell][color] += 1.0
 
     def step_from(self, color, cell):
         """Step all of this player's probability at a shared board cell."""
-        if color not in self.dice:
+        if color not in ROUTES:
             raise ValueError(f"Unknown player: {color}")
+        route = ROUTES[color]
+        step = list(route.values()).index(cell)
 
-        step = self.steps[color].get(cell)
-        if step is None:
-            raise ValueError(f"{cell} is not on {color}'s route")
-
-        route_length = len(ROUTES[color])
-
-        for die in self.dice[color]:
-            probability = die[step]
-            die[step] = 0.0
-
-            for roll in range(1, 7):
-                destination = min(step + roll, route_length - 1)
-                die[destination] += probability / 6
+        share = self.probabilities[cell][color] / 6
+        self.probabilities[cell][color] = 0.0
+        for roll in range(1, 7):
+            destination = route[min(step + roll, len(route) - 1)]
+            self.probabilities[destination][color] += share
 
     def localize(self, color, n):
-        """Replace this player's dice with n dice matching their combined field."""
-        self.dice[color] = split_field(self.field(color), n)
+        """Return n unit distributions without changing the shared field."""
+        return split_field(self.field(color), n)
 
     def probabilities_at(self, cell):
         """Return values in red, green, blue, yellow order."""
-        return tuple(self.board[cell][color] for color in PLAYER_ORDER)
+        return tuple(self.probabilities[cell][color] for color in PLAYER_ORDER)
