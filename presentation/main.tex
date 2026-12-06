@@ -2,6 +2,8 @@
 
 \usepackage[T1]{fontenc}
 \usepackage[latvian]{babel}
+\usepackage{graphicx}
+\graphicspath{{images/}{presentation/images/}}
 
 \definecolor{BoardGreen}{HTML}{18563A}
 \setbeamercolor{structure}{fg=BoardGreen}
@@ -10,10 +12,10 @@
 \setbeamertemplate{footline}[frame number]
 
 % Aizstājiet autoru un kursa nosaukumu pirms prezentēšanas.
-\title{Kvantu rači}
-\subtitle{Riču raču ar varbūtību sadalījumiem}
-\author{Komandas dalībnieki}
-\institute{Kursa nosaukums}
+\title{Kvanturaču}
+\subtitle{Ričuraču ar superpozīciju}
+\author{trīs datoriķi un fiziķe}
+\institute{LU EZTF ``Kvantu risinrāvis''}
 \date{\today}
 
 \begin{document}
@@ -22,34 +24,119 @@
   \titlepage
 \end{frame}
 
-\begin{frame}{Spēles ideja}
-  \begin{itemize}
-    \item Katram spēlētājam ir četras figūras. Viena sāk uz starta lauciņa, trīs paliek mājās.
-    \item Lauciņā glabā katras krāsas varbūtības masu.
-    \item Gājiens sadala masu starp sešiem iespējamajiem soļiem.
-  \end{itemize}
+\begin{frame}{Klasiskais Ričuraču}
+  \begin{columns}[c,onlytextwidth]
+    \begin{column}{.55\linewidth}
+      \begin{itemize}
+        \item Spēlē divi līdz četri spēlētāji. Katram ir četri savas krāsas kauliņi.
+        \item Lai izietu no mājām, parasti jāuzmet sešinieks. Gājienā izvēlētais
+          kauliņš pārvietojas par uzmesto lauciņu skaitu.
+        \item Ja gājiens beidzas uz pretinieka kauliņa, to nosūta atpakaļ uz mājām.
+        \item Uzvar tas, kurš pirmais nogādā visus četrus kauliņus savas krāsas finiša joslā.
+      \end{itemize}
+    \end{column}
+    \begin{column}{.43\linewidth}
+      \centering
+      \includegraphics[width=\linewidth]{klasiskais-ricuracu.png}\\
+      {\small Sākuma izkārtojums}
+    \end{column}
+  \end{columns}
+  \medskip
+  .
 \end{frame}
 
-\begin{frame}{Sadursmes un mērījums}
-  \begin{itemize}
-    \item Ja lauciņā ienāk masa $a$ un tur ir pretinieka masa $p$, uz mājām nosūta $\min(p, ap)$ no pretinieka masas.
-    \item Mērījums pārvērš sadalīto masu figūrās, saglabājot katra spēlētāja figūru skaitu.
-    \item Pēc mērījuma uz viena lauciņa var atrasties vairāku spēlētāju figūras.
-  \end{itemize}
+\begin{frame}{Spēles ideja}
+  \centering
+  {\LARGE
+    Gājiens iztiek bez metiena. Visi seši iespējamie galamērķi
+    saņem pa $1/6$ no izvēlētā lauciņa kauliņu daudzuma.\par
+  }
+
+  \bigskip
+  {\large Spēles modelis ir varbūtiska nejauša pastaiga ar atliktu mērījumu.\par}
+
+  \medskip
+  Superpozīcijas ideju spēlē attēlo vairāki iespējamie gājiena iznākumi līdz mērījumam.
+\end{frame}
+
+\begin{frame}{Gājiens}
+  Katram no sešiem metiena iznākumiem pieskaita vienādu daļu.
+  \[
+    \text{Daudzums vienam iznākumam} = \frac{q}{6}.
+  \]
+  Ja metiens ved pāri finišam, liekos soļus skaita atpakaļ no finiša.
+
+  \begin{center}
+    \includegraphics[width=.61\linewidth]{pirms-gajiena.png}\\
+    {\small Pirms gājiena vienā lauciņā ir $100\,\%$.}\\[3pt]
+    \includegraphics[width=.61\linewidth]{pec-gajiena.png}\\
+    {\small Pēc gājiena sešos lauciņos ir aptuveni $16{,}67\,\%$ katrā.}
+  \end{center}
+\end{frame}
+
+\begin{frame}{Sadursme}
+  Ienākošais kauliņu daudzums $a$ paliek lauciņā. No pretinieka daudzuma $p$
+  daļu nosūta uz mājām.
+  \[
+    \text{Uz mājām} = p \cdot \frac{a}{100\,\%}.
+  \]
+  Ja ienāk vismaz $100\,\%$, pretiniekam uz mājām nosūta visu šajā lauciņā esošo daudzumu.
+
+  \begin{center}
+    \begin{columns}[T,onlytextwidth]
+      \begin{column}{.48\linewidth}
+        \centering
+        \includegraphics[width=.78\linewidth]{pirms-sadursmes.png}\\
+        {\small Pirms gājiena vidējā lauciņā ir $100\,\%$ sarkanā kauliņa.}
+      \end{column}
+      \begin{column}{.48\linewidth}
+        \centering
+        \includegraphics[width=.78\linewidth]{pec-sadursmes.png}\\
+        {\small Ienāk $16{,}67\,\%$ zaļā kauliņa. Tikpat no sarkanā kauliņa atgriežas mājās.}
+      \end{column}
+    \end{columns}
+  \end{center}
+\end{frame}
+
+\begin{frame}{Mērījums}
+  Nospiežot \textbf{M}, spēle izlozē katra kauliņa pozīciju.
+  Tā patur tikpat kauliņu, cik bija pirms mērījuma.
+
+  \begin{center}
+    \includegraphics[width=.67\linewidth]{pec-gajiena.png}\\
+    {\small Pirms mērījuma vienam zaļajam kauliņam ir sešas iespējamās pozīcijas.}\\[5pt]
+    \includegraphics[width=.67\linewidth]{pec-merijuma.png}\\
+    {\small Pēc mērījuma viss zaļais kauliņš ir vienā no šīm pozīcijām.}
+  \end{center}
+\end{frame}
+
+\begin{frame}{Īstenošana ar Pygame}
+  \begin{columns}[c,onlytextwidth]
+    \begin{column}{.55\linewidth}
+      \begin{itemize}
+        \item \textbf{Laukums} ir $15\times15$ režģis. Katram lauciņam
+          ir koordinātas $(x,y)$.
+        \item \textbf{Maršruts} katrai krāsai sasaista soļa numuru ar
+          lauciņa koordinātām.
+        \item \textbf{Spēles stāvoklis} glabā katras krāsas kauliņu
+          daudzumu katrā lauciņā. Kodā $1{,}0$ atbilst $100\,\%$.
+        \item \textbf{Pygame} pārvērš koordinātas pikseļos un zīmē
+          krāsainus sektorus. Virs $100\,\%$ veido apļu kaudzi.
+      \end{itemize}
+    \end{column}
+    \begin{column}{.43\linewidth}
+      \centering
+      \includegraphics[width=\linewidth]{speles-laukums.png}
+    \end{column}
+  \end{columns}
 \end{frame}
 
 \begin{frame}{Demonstrācija}
-  \begin{enumerate}
-    \item Pārvietot figūru no starta lauciņa.
-    \item Izvēlēties \emph{Iziet no mājas}.
-    \item Parādīt sadursmi, mērījumu un figūru attēlojumu.
-  \end{enumerate}
 \end{frame}
 
 \begin{frame}{Secinājumi}
   \begin{itemize}
     \item Varbūtību sadalījums ļauj vienlaikus attēlot vairākus iespējamos gājiena iznākumus.
-    \item Spēles modelis ir varbūtiska nejauša pastaiga ar atliktu mērījumu.
   \end{itemize}
 \end{frame}
 
